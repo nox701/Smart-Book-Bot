@@ -21,60 +21,47 @@ async def start_command(message: types.Message):
 @dp.message()
 async def search_books(message: types.Message):
     book_name = message.text
-    await message.answer("🔍 Internet omboridan qidiryapman, iltimos kuting... / Ищу в базе данных...")
+    await message.answer("🔍 Kutubxonadan qidiryapman, iltimos kuting... / Ищу в базе данных...")
     
-    # 🌟 MANZILNI TO'LIQLIGICHA BITTA MATN ICHIGA QATTIQ YOZDURDIK:
-    url = f"https://openlibrary.org/search.json?q={book_name}&limit=1"
+    # 🌟 TEKIN SERVERLAR UCHUN MAXSUS RUXSAT ETILGAN ULKAN BAZA:
+    url = f"https://wikipedia.org{book_name}+book&format=json"
     
     try:
         async with aiohttp.ClientSession() as session:
             async with session.get(url) as response:
-                if response.status != 200:
-                    await message.answer("❌ Kitoblar omboriga ulanib bo'lmadi. / Ошибка подключения к базе.")
-                    return
-                
-                # Saytdan kelgan ma'lumotni xavfsiz o'qish
-                result = await response.json(content_type=None)
-                docs = result.get("docs", [])
+                result = await response.json()
+                search_results = result.get("query", {}).get("search", [])
         
-        if not docs:
+        if not search_results:
             await message.answer("❌ Afsuski, bunday kitob topilmadi. / К сожалению, книга не найдена.")
             return
             
-        book = docs[0]
-        title = book.get("title", "Noma'lum / Неизвестно")
+        # Eng to'g'ri kelgan kitob ma'lumotini olish
+        top_book = search_results[0]
+        title = top_book.get("title", "Noma'lum")
+        snippet = top_book.get("snippet", "").replace("<span class=\"searchmatch\">", "").replace("</span>", "")
+        page_id = top_book.get("pageid")
         
-        authors = book.get("author_name", [])
-        author = ", ".join(authors) if authors else "Noma'lum / Неизвестно"
-        year = book.get("first_publish_year", "Noma'lum / Неизвестно")
+        read_link = f"https://wikipedia.org{page_id}"
         
-        edition_key = None
-        if book.get("cover_edition_key"):
-            edition_key = book.get("cover_edition_key")
-        elif book.get("edition_key") and len(book.get("edition_key")) > 0:
-            edition_key = book.get("edition_key")[0]
-            
-        if edition_key:
-            read_link = f"https://openlibrary.org/books/{edition_key}"
-            download_text = f"🔗 O'qish va Yuklab olish / Читать и Скачать:\n{read_link}"
-        else:
-            download_text = "❌ Raqamli varianti topilmadi. / Цифровая версия недоступна."
-
         await message.answer(
             f"📚 Topildi! / Найдено!\n\n"
             f"📌 Nom / Название: {title}\n"
-            f"✍️ Muallif / Автор: {author}\n"
-            f"📅 Yil / Год: {year}\n\n"
-            f"{download_text}"
+            f"📖 Ma'lumot / Инфо: {snippet[:150]}...\n\n"
+            f"🔗 O'qish va Yuklab olish / Читать и Скачать:\n{read_link}"
         )
         
     except Exception as e:
         await message.answer(f"❌ Xatolik yuz berdi / Ошибка: {str(e)}")
 
 async def main():
-    print("Bot muvaffaqiyatli ishga tushdi...")
-    await bot.delete_webhook(drop_pending_updates=True)
-    await dp.start_polling(bot)
+    while True:
+        try:
+            print("Bot muvaffaqiyatli ishga tushdi...")
+            await bot.delete_webhook(drop_pending_updates=True)
+            await dp.start_polling(bot)
+        except Exception as e:
+            await asyncio.sleep(5)
 
 if __name__ == "__main__":
     asyncio.run(main())
