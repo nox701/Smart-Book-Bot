@@ -1,129 +1,94 @@
 import asyncio
 import aiohttp
 import os
-from aiohttp import web
 from aiogram import Bot, Dispatcher, types
 from aiogram.filters import CommandStart
+from aiohttp import web
 
+# 🔴 BotFather bergan oxirgi yangi tokeningiz
 API_TOKEN = "8964378303:AAGey4aao93EECJNPhRH7UidSz7tJhBWIU8"
 
 bot = Bot(token=API_TOKEN)
 dp = Dispatcher()
 
-
 @dp.message(CommandStart())
 async def start_command(message: types.Message):
     await message.answer(
-        "📚 Salom!\n\n"
-        "Kitob nomini yuboring.\n"
-        "Masalan:\n"
-        "Harry Potter\n"
-        "Sherlock Holmes"
+        "🇺🇿 Salom!\n\nKitob nomini yuboring.\nMasalan:\nHarry Potter\nSherlock Holmes 📚"
     )
-
 
 @dp.message()
 async def search_books(message: types.Message):
     book_name = message.text.strip()
-
     await message.answer("🔍 Qidiryapman...")
 
+    # 🌟 Wikipedia API
     url = "https://en.wikipedia.org/w/api.php"
-
-    params = {
+    api_params = {
         "action": "query",
         "list": "search",
-        "srsearch": book_name,
-        "format": "json",
-        "utf8": 1
+        "srsearch": f"{book_name} book",
+        "format": "json"
     }
 
     try:
         async with aiohttp.ClientSession() as session:
-            async with session.get(url, params=params) as response:
-
+            async with session.get(url, params=api_params) as response:
                 if response.status != 200:
                     await message.answer("❌ Wikipedia serveriga ulanib bo'lmadi.")
                     return
 
                 result = await response.json()
-
-        search_results = result.get("query", {}).get("search", [])
+                search_results = result.get("query", {}).get("search", [])
 
         if not search_results:
-            await message.answer("❌ Kitob topilmadi.")
+            await message.answer("❌ Afsuski, bunday kitob topilmadi.")
             return
 
-        book = search_results[0]
-
-        title = book["title"]
+        top_book = search_results[0]
+        title = top_book.get("title", "Noma'lum")
 
         snippet = (
-            book["snippet"]
+            top_book.get("snippet", "")
             .replace("<span class=\"searchmatch\">", "")
             .replace("</span>", "")
             .replace("&quot;", "\"")
             .replace("&amp;", "&")
         )
 
-        page_link = (
-            "https://en.wikipedia.org/wiki/"
-            + title.replace(" ", "_")
-        )
+        read_link = f"https://en.wikipedia.org/wiki/{title.replace(' ', '_')}"
 
         await message.answer(
-            f"📚 {title}\n\n"
-            f"📖 {snippet}\n\n"
-            f"🔗 {page_link}"
+            f"📚 Topildi!\n\n"
+            f"📌 Nom: {title}\n"
+            f"📖 Ma'lumot: {snippet[:150]}...\n\n"
+            f"🔗 O'qish va Yuklab olish:\n{read_link}"
         )
 
     except Exception as e:
-        await message.answer(f"❌ Xatolik:\n{e}")
+        await message.answer(f"❌ Xatolik yuz berdi: {str(e)}")
 
-
-# ---------- WEB SERVER (Render uchun) ----------
-
+# Render portini aldaydigan mini-veb-server
 async def handle(request):
-    return web.Response(text="Bot is running.")
-
+    return web.Response(text="Bot Server is Live!")
 
 async def start_web_server():
     app = web.Application()
-    app.router.add_get("/", handle)
-
+    app.router.add_get('/', handle)
     runner = web.AppRunner(app)
     await runner.setup()
-
-    port = int(os.getenv("PORT", 10000))
-
-    site = web.TCPSite(
-        runner,
-        host="0.0.0.0",
-        port=port
-    )
-
+    port = int(os.environ.get("PORT", 10000))
+    site = web.TCPSite(runner, '0.0.0.0', port)
     await site.start()
 
-    print(f"Web server running on {port}")
-
-
-# ---------- MAIN ----------
-
 async def main():
-
     await start_web_server()
-
-    await bot.delete_webhook(drop_pending_updates=True)
-
     while True:
         try:
-            print("Bot started...")
+            await bot.delete_webhook(drop_pending_updates=True)
             await dp.start_polling(bot)
-
-        except Exception as e:
-            print(e)
+        except Exception:
             await asyncio.sleep(5)
-
 
 if __name__ == "__main__":
     asyncio.run(main())
