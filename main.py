@@ -5,7 +5,7 @@ from aiohttp import web
 from aiogram import Bot, Dispatcher, types
 from aiogram.filters import CommandStart
 
-API_TOKEN = "8964378303:AAEU_NgUEnJ5VI_MRIt0gboTlVaeUiRQw54"
+API_TOKEN = "8964378303:AAGey4aao93EECJNPhRH7UidSz7tJhBWIU8"
 
 bot = Bot(token=API_TOKEN)
 dp = Dispatcher()
